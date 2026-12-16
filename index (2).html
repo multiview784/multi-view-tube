@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Multi View Tube</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      background-color: #0f0f0f;
+      color: #ffffff;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 12px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      padding: 10px 12px;
+      background: #1c1c1c;
+      border-radius: 10px;
+    }
+    .brand {
+      font-weight: 700;
+      font-size: 1rem;
+      letter-spacing: 0.3px;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      flex: 1 1 260px;
+    }
+    input {
+      flex: 1 1 180px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid #333;
+      background: #121212;
+      color: #fff;
+      font-size: 0.9rem;
+    }
+    button {
+      padding: 8px 12px;
+      border-radius: 6px;
+      border: none;
+      background: #ff0033;
+      color: #fff;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+    button.secondary {
+      background: #2f2f2f;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 10px;
+    }
+    .tile {
+      background: #181818;
+      border: 1px solid #2a2a2a;
+      border-radius: 8px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .tile-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 8px;
+      background: #222;
+      font-size: 0.78rem;
+      gap: 6px;
+    }
+    .tile-bar span {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .tile-actions {
+      display: flex;
+      gap: 4px;
+    }
+    .tile-actions button {
+      padding: 4px 7px;
+      font-size: 0.72rem;
+    }
+    iframe {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border: none;
+      background: #000;
+    }
+    .empty {
+      padding: 28px 14px;
+      text-align: center;
+      color: #aaa;
+      font-size: 0.85rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">Multi View Tube</div>
+    <div class="controls">
+      <input id="urlInput" type="text" placeholder="Paste YouTube link or video ID..." />
+      <button id="addBtn">Add Tile</button>
+      <button id="clearBtn" class="secondary">Clear All</button>
+    </div>
+  </header>
+
+  <div id="grid" class="grid"></div>
+
+  <script>
+    const MAX_TILES = 12;
+    const grid = document.getElementById("grid");
+    const urlInput = document.getElementById("urlInput");
+    const addBtn = document.getElementById("addBtn");
+    const clearBtn = document.getElementById("clearBtn");
+
+    function extractVideoId(input) {
+      const trimmed = (input || "").trim();
+      if (!trimmed) return null;
+      if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
+      try {
+        const url = new URL(trimmed.startsWith("http") ? trimmed : "https://" + trimmed);
+        if (url.hostname.includes("youtu.be")) {
+          const id = url.pathname.replace("/", "").split("/")[0];
+          return /^[a-zA-Z0-9_-]{11}$/.test(id) ? id : null;
+        }
+        if (url.searchParams.get("v")) {
+          const id = url.searchParams.get("v");
+          return /^[a-zA-Z0-9_-]{11}$/.test(id) ? id : null;
+        }
+        const parts = url.pathname.split("/").filter(Boolean);
+        const embedIdx = parts.findIndex(p => p === "embed" || p === "shorts" || p === "live");
+        if (embedIdx !== -1 && parts[embedIdx + 1]) {
+          const id = parts[embedIdx + 1];
+          return /^[a-zA-Z0-9_-]{11}$/.test(id) ? id : null;
+        }
+      } catch (e) {
+        return null;
+      }
+      return null;
+    }
+
+    function addTile(rawValue) {
+      const currentCount = grid.querySelectorAll(".tile").length;
+      if (currentCount >= MAX_TILES) {
+        alert("Maximum " + MAX_TILES + " tiles allowed for smooth mobile performance.");
+        return;
+      }
+      const videoId = extractVideoId(rawValue);
+      if (!videoId) {
+        alert("Please enter a valid YouTube link or 11-character video ID.");
+        return;
+      }
+
+      const tile = document.createElement("div");
+      tile.className = "tile";
+
+      const bar = document.createElement("div");
+      bar.className = "tile-bar";
+
+      const label = document.createElement("span");
+      label.textContent = "Video: " + videoId;
+
+      const actions = document.createElement("div");
+      actions.className = "tile-actions";
+
+      const openAppBtn = document.createElement("button");
+      openAppBtn.className = "secondary";
+      openAppBtn.textContent = "Open App";
+      openAppBtn.onclick = () => {
+        window.location.href = "https://m.youtube.com/watch?v=" + videoId;
+      };
+
+      const removeBtn = document.createElement("button");
+      removeBtn.textContent = "Remove";
+      removeBtn.onclick = () => tile.remove();
+
+      actions.appendChild(openAppBtn);
+      actions.appendChild(removeBtn);
+      bar.appendChild(label);
+      bar.appendChild(actions);
+
+      const iframe = document.createElement("iframe");
+      iframe.src = "https://www.youtube-nocookie.com/embed/" + videoId + "?playsinline=1";
+      iframe.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture";
+      iframe.allowFullscreen = true;
+
+      tile.appendChild(bar);
+      tile.appendChild(iframe);
+      grid.appendChild(tile);
+      urlInput.value = "";
+    }
+
+    addBtn.addEventListener("click", () => addTile(urlInput.value));
+    urlInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") addTile(urlInput.value);
+    });
+    clearBtn.addEventListener("click", () => {
+      grid.innerHTML = "";
+    });
+  </script>
+</body>
+</html>
